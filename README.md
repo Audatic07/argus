@@ -1,109 +1,120 @@
-# Argus — a white-box test-automation framework
+# Argus — a QA platform for a reference web app
 
-Argus is a testing framework built around a small brokerage web app
-(**MiniExchange**) that serves as its system under test. It demonstrates the
-practices a Software Development Engineer in Test actually owns: a layered
-test pyramid, cross-browser UI automation with zero `sleep()` calls, a
-**flake-detection engine** that tells a flaky test apart from a real
-regression, and a **fault-injection harness** that proves the suite catches
-bugs instead of just being green.
+Argus is a quality-engineering platform built around one small brokerage web
+app, **MiniExchange**. The philosophy is **one reference app, many quality
+signals, one monitoring layer**: functional correctness, cross-tool UI
+end-to-end, property-based invariants, load/performance, and a health monitor
+that unifies results from all of them.
 
-> White-box by design: the tests assert on internal accounting identities
-> (net-worth conservation, commission flooring, no negative positions), not
-> just on what the UI happens to show.
+It exists to demonstrate what a Software Development Engineer in Test actually
+owns — not just writing tests, but building the tooling, choosing the
+frameworks, and proving the tests are worth trusting.
 
 ```
-                       ┌─────────────────────────────┐
-                       │  MiniExchange (Flask app)    │   system under test
-                       │  pure logic ◂ HTTP API ◂ UI  │
-                       └──────────────┬──────────────┘
-                                      │ exercised by
-        ┌───────────────┬────────────┼────────────┬──────────────┐
-        ▼               ▼             ▼            ▼              ▼
-     unit (20)      property (5)   api (13)     ui (5)     fault injection
-     Decimal        Hypothesis     requests    Selenium    5 seeded mutants
-     accounting     invariants     JSON API    + POM       (all killed)
-        └───────────────┴─────────────┴────────────┴──────────────┘
-                                      │ every run recorded by
-                                      ▼
-                            ┌──────────────────┐
-                            │    FlakeGuard    │  flip-rate scoring,
-                            │  health report + │  Markdown report,
-                            │   quarantine     │  auto-quarantine
-                            └──────────────────┘
+                          ┌───────────────────────────────┐
+                          │   MiniExchange (Flask app)     │  system under test
+                          │   pure logic ◂ HTTP API ◂ UI   │
+                          └───────────────┬───────────────┘
+                                          │ exercised by
+     ┌──────────┬──────────┬─────────────┼───────────┬───────────┬──────────┐
+     ▼          ▼          ▼             ▼           ▼           ▼          ▼
+  unit      property     api        selenium     cypress     wdio       locust
+  (30)       (5)         (13)       ui (5)        e2e (4)     e2e (4)    load
+  Decimal   Hypothesis  requests   white-box    black-box   black-box   20 users
+     └──────────┴──────────┴───────────┬─┴───────────┴───────────┘          │
+                           JUnit XML    │  (every functional tool)          │ CSV
+                                        ▼                                    ▼
+                              ┌───────────────────┐              ┌──────────────────┐
+                              │     FlakeGuard    │              │     PerfGuard    │
+                              │ flip-rate scoring │              │ p95 SLA + trend  │
+                              │ + auto-quarantine │              │ + regression gate│
+                              └───────────────────┘              └──────────────────┘
+                                        └───────── health monitoring ────────┘
+
+  fault injection (mutation testing): 5 seeded bugs, all caught by the suites above
 ```
 
-## Why this design
+## The four ideas that make it more than "a folder of tests"
 
-**Pass rate cannot tell a flake from a bug.** A test that fails its last 3 of
-10 runs and a test that fails randomly 30% of the time have identical pass
-rates, but they need opposite responses: fix the first, quarantine the
-second. FlakeGuard scores each test by its **flip rate** — how often
-consecutive runs disagree — which separates the two cleanly. A genuine
-regression flips once; a flake flips constantly.
+**1. One monitor, every tool.** pytest, Cypress, and WebdriverIO all emit the
+same JUnit XML. FlakeGuard *ingests* that format, so a Selenium test and a
+Cypress test land in the same health model
+([`ingest.py`](framework/flakeguard/ingest.py)). That single decision is what
+lets the repo carry three browser tools without fragmenting into three
+disconnected islands.
 
-**A green suite is worthless if it has never caught a bug.** The
-fault-injection tool patches known defects into the business logic one at a
-time (drop the commission floor, skip the funds check, an off-by-one on
-overselling) and asserts the suite goes red for each — then restores the
-file. Surviving mutants are reported as coverage gaps.
+**2. Flip rate beats pass rate.** A test that failed its last 3 of 10 runs and
+one that fails randomly 30% of the time have identical pass rates but need
+opposite responses — fix the first, quarantine the second. FlakeGuard scores
+each test by how often consecutive runs *disagree*
+([`scoring.py`](framework/flakeguard/scoring.py)), which separates a genuine
+regression (flips once) from a flake (flips constantly).
 
-## The test pyramid (43 tests)
+**3. Prove the tests catch bugs.** A green suite that has never failed is
+untrustworthy. The fault-injection harness
+([`fault_injection.py`](framework/fault_injection.py)) patches 5 real defects
+into the business logic one at a time and asserts the suite goes red for each.
+
+**4. Choosing a tool is a decision, not an accident.** The same UI journeys
+exist in Selenium, Cypress, and WebdriverIO because standardizing on one is a
+real engineering choice — [`docs/TOOLING.md`](docs/TOOLING.md) is the running,
+evidence-backed comparison and recommendation.
+
+## The quality signals (61 functional tests + load)
 
 | Layer | Count | Tooling | What it proves |
 |---|---:|---|---|
-| **Unit** | 20 | pytest, `Decimal` | Commission rounding, order validation, boundary conditions |
-| **Property** | 5 | Hypothesis | Invariants over *any* order sequence: cash never negative, net worth conserved minus commission |
-| **API** | 13 | requests | HTTP contract: auth, quotes, order fills, rejections, reset isolation |
-| **UI** | 5 | Selenium + Page Objects | End-to-end trading through the browser against an async-rendering form |
-
-The UI layer automates a form that **re-renders asynchronously on purpose**
-(`RENDER_DELAY_MS` in [`app/static/app.js`](app/static/app.js)). It is
-reliable only because every interaction goes through an explicit
-expected-condition wait in
-[`framework/pages/base_page.py`](framework/pages/base_page.py) — there is not
-a single fixed `sleep()` in the codebase. The same tests written with sleeps
-would flake.
+| **Unit** | 30 | pytest, `Decimal` | Commission rounding, validation, ingest & perf math |
+| **Property** | 5 | Hypothesis | Invariants over *any* order sequence (cash ≥ 0, net worth conserved) |
+| **API** | 13 | requests | HTTP contract: auth, quotes, fills, rejections, isolation |
+| **UI — Selenium** | 5 | Selenium + POM | White-box browser journeys, explicit waits |
+| **UI — Cypress** | 4 | Cypress | Black-box e2e, auto-retry assertions |
+| **UI — WebdriverIO** | 4 | WebdriverIO | Black-box e2e, cross-browser-ready |
+| **Load** | — | Locust | 20 concurrent traders; p95 latency & failure-rate SLA |
 
 ## Quick start
 
 ```bash
-pip install -r requirements.txt          # Flask, Selenium, pytest, Hypothesis
+pip install -r requirements.txt
 
-# run the fast layers (no browser needed)
+# fast layers, no browser
 python -m pytest tests/unit tests/api tests/property
 
-# run the browser layer (Selenium Manager auto-fetches the driver;
-# skips cleanly if no browser is present)
+# Python UI layer (Selenium Manager auto-fetches the driver)
 python -m pytest tests/ui
 
-# everything, in parallel across CPU cores
+# everything Python, parallel across cores
 python -m pytest -n auto
 ```
 
-### See the flake detector work
+### JS end-to-end suites
 
 ```bash
-python -m framework.flakeguard demo      # runs a seeded suite 10x, scores it
+MINIEXCHANGE_TEST_HOOKS=1 python -m app.server      # in one terminal
+
+cd ui-suites/cypress      && npm install && npm test   # 4 e2e, ~3s
+cd ui-suites/webdriverio  && npm install && npm test   # 4 e2e, ~2s
 ```
 
-Produces `.flakeguard-demo/report.md`:
+### Health monitoring
 
-| Test | Pass rate | Flip rate | Last 10 | Verdict |
-|---|---:|---:|---|---|
-| `test_flaky_timeout` | 50% | 1.00 | `✓✗✓✗✓✗✓✗✓✗` | **flaky** |
-| `test_regressed_at_run_6` | 60% | 0.11 | `✓✓✓✓✓✓✗✗✗✗` | **likely-regression** |
-| `test_broken_feature` | 0% | 0.00 | `✗✗✗✗✗✗✗✗✗✗` | **consistently-failing** |
-| `test_healthy_login` | 100% | 0.00 | `✓✓✓✓✓✓✓✓✓✓` | **healthy** |
+```bash
+# see the flake detector separate flaky from broken (self-contained)
+python -m framework.flakeguard demo
 
-Only `test_flaky_timeout` is quarantined. The 0%-passing
-`test_broken_feature` is a real bug and is deliberately **not** hidden — a
-lower pass rate than the regression, yet correctly left to fail the build.
+# fold any tool's JUnit results into one health history
+python -m framework.flakeguard ingest ui-suites/cypress/results     --source cypress
+python -m framework.flakeguard ingest ui-suites/webdriverio/results --source wdio
+python -m framework.flakeguard report --fail-on-flaky
+
+# load test with SLA + regression gate
+python -m perf.run_perf --users 20 --run-time 15s
+```
 
 ### Prove the suite catches regressions
 
 ```bash
-python -m framework.fault_injection      # injects 5 mutants, expects all killed
+python -m framework.fault_injection      # 5 mutants, expects all killed
 ```
 
 ```
@@ -115,48 +126,56 @@ python -m framework.fault_injection      # injects 5 mutants, expects all killed
   killed 5/5 mutants
 ```
 
-## FlakeGuard internals
+## FlakeGuard — test-health monitoring
 
-Every pytest run appends per-test outcomes to an append-only JSONL history
-(one shard per worker, so parallel `-n auto` runs never corrupt it). The CLI
-analyzes that history:
+Every run appends per-test outcomes to an append-only JSONL history (one shard
+per producer, so parallel `-n auto` runs and multiple tools never collide).
+The demo produces this, correctly quarantining only the true flake while
+leaving the genuine bug red:
 
-```bash
-python -m framework.flakeguard report --fail-on-flaky   # CI gate
-```
+| Test | Pass rate | Flip rate | Last 10 | Verdict |
+|---|---:|---:|---|---|
+| `test_flaky_timeout` | 50% | 1.00 | `✓✗✓✗✓✗✓✗✓✗` | **flaky** → quarantined |
+| `test_regressed_at_run_6` | 60% | 0.11 | `✓✓✓✓✓✓✗✗✗✗` | **likely-regression** |
+| `test_broken_feature` | 0% | 0.00 | `✗✗✗✗✗✗✗✗✗✗` | **consistently-failing** |
+| `test_healthy_login` | 100% | 0.00 | `✓✓✓✓✓✓✓✓✓✓` | **healthy** |
 
-Verdicts (full logic in
-[`framework/flakeguard/scoring.py`](framework/flakeguard/scoring.py)):
+## PerfGuard — performance monitoring
 
-- `healthy` — every run passed
-- `flaky` — flips ≥ 2 times at a rate above threshold → **quarantined**
-- `likely-regression` — exactly one flip, currently failing → **fix it**
-- `consistently-failing` — never passed; a bug, not a flake → **never quarantined**
-- `recovered`, `suspect`, `insufficient-data` — the edges
+`perf/run_perf.py` starts the app, drives Locust load, then judges the run two
+ways ([`perf/analysis.py`](perf/analysis.py)): against a fixed **SLA** (p95
+latency, failure rate) and against the **rolling baseline** of past runs, so a
+gradual slowdown is caught even while still under SLA. It exits non-zero on a
+breach, making it a CI gate.
 
 ## Cross-browser & CI
 
-The driver factory ([`framework/browser.py`](framework/browser.py)) builds
-Chrome, Edge, or Firefox from one `ARGUS_BROWSER` environment variable, so
-the same suite runs across a browser matrix unchanged. On any UI failure the
-`driver` fixture saves a screenshot, DOM snapshot, and browser console log
-under `artifacts/`. A GitHub Actions matrix workflow is in
-[`.github/workflows/ci.yml`](.github/workflows/ci.yml).
+The Python driver factory ([`framework/browser.py`](framework/browser.py))
+builds Chrome, Edge, or Firefox from one `ARGUS_BROWSER` variable; on any UI
+failure the `driver` fixture saves a screenshot, DOM snapshot, and console log
+to `artifacts/`. The GitHub Actions matrix
+([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs the Python
+pyramid, both JS e2e suites, the load gate, and fault injection.
 
 ## Layout
 
 ```
-app/                     MiniExchange: pure logic, Flask server, templates, JS
+app/                      MiniExchange: pure logic, Flask server, templates, JS
 framework/
-  browser.py             WebDriver factory (chrome/edge/firefox)
-  pages/                 Page Object Model, explicit waits only
-  flakeguard/            history store · flip-rate scoring · report · pytest plugin
-  fault_injection.py     mutation-testing harness
-tests/                   unit · property · api · ui  (shared fixtures in conftest.py)
-demo/flaky_suite/        seeded suite with known-shape health for the demo
+  browser.py              WebDriver factory (chrome/edge/firefox)
+  pages/                  Page Object Model, explicit waits only
+  flakeguard/             history · flip-rate scoring · JUnit ingest · report · pytest plugin
+  fault_injection.py      mutation-testing harness
+tests/                    unit · property · api · ui (Selenium)
+ui-suites/
+  cypress/                black-box e2e (Cypress)
+  webdriverio/            black-box e2e (WebdriverIO)
+perf/                     Locust load profile + PerfGuard analysis/gate
+demo/flaky_suite/         seeded suite with known-shape health for the demo
+docs/TOOLING.md           browser-tool evaluation & recommendation
 ```
 
 ## Tech stack
 
-Python · Flask · Selenium WebDriver · pytest · pytest-xdist · Hypothesis ·
-requests · JavaScript · HTML/CSS
+Python · Flask · Selenium · pytest · pytest-xdist · Hypothesis · requests ·
+JavaScript · Cypress · WebdriverIO · Node.js · Locust · GitHub Actions

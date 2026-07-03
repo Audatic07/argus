@@ -4,4 +4,11 @@ __pycache__/
 .hypothesis/
 .flakeguard/
 .flakeguard-demo/
+.flakeguard-int/
+.perfguard/
 artifacts/
+
+# Node / JS UI suites
+node_modules/
+ui-suites/**/results/
+ui-suites/**/node_modules/

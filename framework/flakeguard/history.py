@@ -16,10 +16,14 @@ def history_dir() -> Path:
     return Path(os.getenv("ARGUS_HISTORY_DIR", str(DEFAULT_DIR)))
 
 
-def record(run_id: str, results: list[dict], directory: Path | None = None) -> Path:
+def record(run_id: str, results: list[dict], directory: Path | None = None,
+           writer: str | None = None) -> Path:
+    """Append one shard of results. `writer` names the producer so shards
+    never collide: pytest passes its xdist worker id, the ingest CLI passes
+    the source tool (cypress/wdio/...)."""
     directory = directory or history_dir()
     directory.mkdir(parents=True, exist_ok=True)
-    writer = os.getenv("PYTEST_XDIST_WORKER", "main")
+    writer = writer or os.getenv("PYTEST_XDIST_WORKER", "main")
     path = directory / f"run-{run_id}-{writer}.jsonl"
     with path.open("a", encoding="utf-8") as fh:
         for result in results:

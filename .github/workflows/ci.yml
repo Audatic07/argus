@@ -6,7 +6,7 @@ on:
   pull_request:
 
 jobs:
-  # Fast layers: no browser, run on every push across Python versions.
+  # Fast Python layers: no browser, every push, across Python versions.
   fast:
     runs-on: ubuntu-latest
     strategy:
@@ -34,8 +34,8 @@ jobs:
       - name: Every mutant must be killed
         run: python -m framework.fault_injection
 
-  # UI layer across a browser matrix; Selenium Manager fetches the drivers.
-  ui:
+  # Python white-box UI layer across a browser matrix.
+  selenium-ui:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -47,7 +47,7 @@ jobs:
         with:
           python-version: "3.13"
       - run: pip install -r requirements.txt
-      - name: UI layer (${{ matrix.browser }})
+      - name: Selenium UI (${{ matrix.browser }})
         env:
           ARGUS_BROWSER: ${{ matrix.browser }}
         run: python -m pytest tests/ui -v
@@ -55,6 +55,51 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: ui-artifacts-${{ matrix.browser }}
+          name: selenium-artifacts-${{ matrix.browser }}
           path: artifacts/
           if-no-files-found: ignore
+
+  # Black-box e2e suites (Cypress, WebdriverIO) against a live server,
+  # then fold their results into the FlakeGuard health history.
+  e2e-js:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: cypress, dir: ui-suites/cypress }
+          - { name: webdriverio, dir: ui-suites/webdriverio }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: pip install -r requirements.txt
+      - name: Start MiniExchange
+        run: |
+          MINIEXCHANGE_TEST_HOOKS=1 python -m app.server &
+          for i in $(seq 1 30); do
+            curl -sf http://127.0.0.1:5000/api/quote/ACME && break || sleep 1
+          done
+      - name: Install and run ${{ matrix.name }}
+        working-directory: ${{ matrix.dir }}
+        run: |
+          npm install --no-audit --no-fund
+          npm test
+      - name: Ingest results into FlakeGuard
+        run: python -m framework.flakeguard ingest ${{ matrix.dir }}/results --source ${{ matrix.name }}
+
+  # Load test with an SLA gate.
+  perf:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -r requirements.txt
+      - name: Load test (p95 SLA gate)
+        run: python -m perf.run_perf --users 20 --run-time 15s
