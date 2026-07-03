@@ -1,0 +1,18 @@
+[project]
+name = "argus"
+version = "0.1.0"
+description = "White-box test automation framework with flake detection, fault injection, and a bundled trading-app target"
+requires-python = ">=3.11"
+dependencies = [
+    "flask>=2.3",
+    "selenium>=4.20",
+    "pytest>=8.0",
+    "pytest-xdist>=3.5",
+    "hypothesis>=6.100",
+    "requests>=2.31",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+pythonpath = ["."]

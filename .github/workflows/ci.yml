@@ -1,0 +1,60 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  # Fast layers: no browser, run on every push across Python versions.
+  fast:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - run: pip install -r requirements.txt
+      - name: Unit, property and API layers (parallel)
+        run: python -m pytest tests/unit tests/property tests/api -n auto
+
+  # Fault injection: the suite must catch every seeded regression.
+  fault-injection:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -r requirements.txt
+      - name: Every mutant must be killed
+        run: python -m framework.fault_injection
+
+  # UI layer across a browser matrix; Selenium Manager fetches the drivers.
+  ui:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chrome, firefox]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -r requirements.txt
+      - name: UI layer (${{ matrix.browser }})
+        env:
+          ARGUS_BROWSER: ${{ matrix.browser }}
+        run: python -m pytest tests/ui -v
+      - name: Upload failure artifacts
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-artifacts-${{ matrix.browser }}
+          path: artifacts/
+          if-no-files-found: ignore

@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>MiniExchange &middot; Sign in</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <main class="page">
+    <section class="card narrow">
+      <h1>MiniExchange</h1>
+      <p class="tagline">Paper trading, for testing purposes only.</p>
+      {% if error %}<div id="login-error" class="flash error">{{ error }}</div>{% endif %}
+      <form id="login-form" method="post" action="{{ url_for('login') }}">
+        <label for="username">Username</label>
+        <input id="username" name="username" autocomplete="username">
+        <label for="password">Password</label>
+        <input id="password" name="password" type="password" autocomplete="current-password">
+        <button id="submit" type="submit">Sign in</button>
+      </form>
+    </section>
+  </main>
+</body>
+</html>

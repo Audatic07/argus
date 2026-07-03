@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>MiniExchange &middot; Portfolio</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <header>
+    <h1>MiniExchange</h1>
+    <div class="session">
+      <span id="user">{{ user }}</span>
+      <form id="logout-form" method="post" action="{{ url_for('logout') }}">
+        <button id="logout" type="submit">Sign out</button>
+      </form>
+    </div>
+  </header>
+  <main class="page">
+    <section class="card">
+      <h2>Cash</h2>
+      <span id="cash" class="cash" data-raw="{{ cash }}">${{ cash }}</span>
+    </section>
+    <section class="card">
+      <h2>Holdings</h2>
+      <table id="holdings">
+        <thead><tr><th>Symbol</th><th>Qty</th><th>Price</th></tr></thead>
+        <tbody>
+          {% for row in rows %}
+          <tr data-symbol="{{ row.symbol }}">
+            <td class="sym">{{ row.symbol }}</td>
+            <td class="qty" data-raw="{{ row.qty }}">{{ row.qty }}</td>
+            <td class="price">${{ row.price }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </section>
+    <section class="card">
+      <h2>Place order</h2>
+      <form id="order-form">
+        <label for="symbol">Symbol</label>
+        <select id="symbol" name="symbol">
+          {% for sym in symbols %}<option value="{{ sym }}">{{ sym }}</option>{% endfor %}
+        </select>
+        <label for="side">Side</label>
+        <select id="side" name="side">
+          <option value="buy">Buy</option>
+          <option value="sell">Sell</option>
+        </select>
+        <label for="qty">Quantity</label>
+        <input id="qty" name="qty" inputmode="numeric">
+        <button id="place-order" type="submit">Place order</button>
+      </form>
+      <div id="flash" class="flash hidden"></div>
+    </section>
+  </main>
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>
