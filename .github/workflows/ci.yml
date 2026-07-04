@@ -127,3 +127,22 @@ jobs:
       - run: pip install -e ".[testbed]"
       - name: Load test (p95 SLA gate)
         run: python -m testbed.perf.run_perf --users 20 --run-time 15s
+
+  # Dogfood: Argus watches its own testbed. Run the fast layers a few times so
+  # the pytest plugin accumulates real history, then score it and fail on flakes.
+  dogfood:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -e ".[testbed]"
+      - name: Accumulate run history
+        run: |
+          for i in 1 2 3 4 5; do
+            ARGUS_RUN_ID="ci-$GITHUB_RUN_ID-$i" \
+              python -m pytest testbed/suites/pytest-selenium/unit testbed/suites/pytest-selenium/property testbed/suites/pytest-selenium/api -q
+          done
+      - name: Report on ourselves (fail if anything is flaky)
+        run: argus report --fail-on-flaky
