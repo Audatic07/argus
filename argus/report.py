@@ -2,7 +2,7 @@
 
 from collections import Counter
 
-from framework.flakeguard.scoring import TestStats
+from argus.scoring import TestStats
 
 GLYPH = {"passed": "✓", "failed": "✗"}
 SPARK_WIDTH = 10
@@ -16,7 +16,7 @@ def render_markdown(stats: list[TestStats], *, runs: int) -> str:
     counts = Counter(s.verdict for s in stats)
     summary = " · ".join(f"{verdict}: {count}" for verdict, count in sorted(counts.items()))
     lines = [
-        "# FlakeGuard health report",
+        "# Argus health report",
         "",
         f"Runs analyzed: **{runs}** · Tests: **{len(stats)}**",
         "",

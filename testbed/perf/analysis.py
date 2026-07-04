@@ -1,4 +1,4 @@
-"""Performance-history analysis: the same idea as FlakeGuard, for latency.
+"""Performance-history analysis: the same idea as Argus's flake scoring, for latency.
 
 A single load run tells you today's p95; it cannot tell you whether the app
 is getting slower. So each run's headline metrics are appended to a history,
@@ -14,7 +14,7 @@ import statistics
 from dataclasses import dataclass
 from pathlib import Path
 
-DEFAULT_DIR = Path(".perfguard")
+DEFAULT_DIR = Path(".argus-perf")
 
 
 @dataclass
@@ -85,7 +85,7 @@ def render_markdown(run_id: str, metrics: dict, baseline: float | None,
     trend = " ".join(f"{r['p95_ms']:.0f}" for r in history[-10:]) or "(first run)"
     status = "PASS" if verdict["ok"] else "FAIL"
     lines = [
-        "# PerfGuard report",
+        "# Argus latency report",
         "",
         f"Run `{run_id}` — **{status}**",
         "",

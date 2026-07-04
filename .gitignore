@@ -2,13 +2,20 @@ __pycache__/
 *.pyc
 .pytest_cache/
 .hypothesis/
-.flakeguard/
-.flakeguard-demo/
-.flakeguard-int/
-.perfguard/
+
+# Argus history / generated output (regenerable)
+.argus/
+.argus-demo/
+.argus-eval/
+.argus-perf/
 artifacts/
 
-# Node / JS UI suites
+# Packaging
+*.egg-info/
+build/
+dist/
+
+# Node / JS testbed suites
 node_modules/
-ui-suites/**/results/
-ui-suites/**/node_modules/
+testbed/suites/**/results/
+testbed/suites/**/node_modules/

@@ -9,7 +9,7 @@ import json
 import os
 from pathlib import Path
 
-DEFAULT_DIR = Path(".flakeguard")
+DEFAULT_DIR = Path(".argus")
 
 
 def history_dir() -> Path:

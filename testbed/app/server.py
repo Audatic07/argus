@@ -3,8 +3,8 @@
 The app is hermetic by design: in-memory state, deterministic seed data, and
 an opt-in reset hook so every test starts from a known world. It also renders
 order results asynchronously with a small delay (see static/app.js), which
-makes sleep-based automation flaky on purpose -- the framework's explicit
-waits are how you test it reliably.
+makes sleep-based automation flaky on purpose -- the Selenium suite's
+explicit waits are how you test it reliably.
 """
 
 import os
@@ -14,7 +14,7 @@ from functools import wraps
 from flask import (Flask, jsonify, redirect, render_template, request,
                    session, url_for)
 
-from app import logic
+from testbed.app import logic
 
 USERS = {"trader1": "Passw0rd!"}
 

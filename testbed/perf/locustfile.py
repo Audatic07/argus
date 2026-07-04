@@ -3,11 +3,11 @@
 Run it through the self-contained harness, which starts a server, drives
 load, and checks the latency SLA:
 
-    python -m perf.run_perf
+    python -m testbed.perf.run_perf
 
 or point plain Locust at an already-running instance:
 
-    locust -f perf/locustfile.py --host http://127.0.0.1:5000
+    locust -f testbed/perf/locustfile.py --host http://127.0.0.1:5000
 """
 
 from locust import HttpUser, between, task

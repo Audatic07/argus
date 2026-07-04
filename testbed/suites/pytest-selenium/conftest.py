@@ -1,5 +1,5 @@
 """Shared fixtures: in-process app server, API client, WebDriver with
-failure artifacts, plus the FlakeGuard recording plugin.
+failure artifacts, plus the Argus recording plugin.
 
 Isolation model: every test that touches the server gets a freshly reset
 account world; every UI test gets a fresh browser. Each pytest-xdist worker
@@ -15,10 +15,11 @@ import requests
 from hypothesis import settings
 from werkzeug.serving import make_server
 
-from app.server import create_app
-from framework.browser import make_driver, try_console_logs
+from testbed.app.server import create_app
+from testbed.support.browser import make_driver, try_console_logs
 
-pytest_plugins = ["framework.flakeguard.plugin"]
+# The Argus recording plugin loads automatically once `argus-flaky` is
+# installed (its pytest11 entry point), so this suite needs no manual wiring.
 
 ARTIFACTS_DIR = Path("artifacts")
 

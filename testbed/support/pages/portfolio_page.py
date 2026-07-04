@@ -3,7 +3,7 @@ from decimal import Decimal
 from selenium.webdriver.common.by import By
 from selenium.webdriver.support.ui import Select
 
-from framework.pages.base_page import BasePage
+from testbed.support.pages.base_page import BasePage
 
 
 class PortfolioPage(BasePage):

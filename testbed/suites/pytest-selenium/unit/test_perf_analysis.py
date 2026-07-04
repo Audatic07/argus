@@ -1,6 +1,6 @@
-"""Unit tests for the performance regression math (PerfGuard)."""
+"""Unit tests for the performance regression math (testbed/perf)."""
 
-from perf.analysis import SLA, baseline_p95, evaluate
+from testbed.perf.analysis import SLA, baseline_p95, evaluate
 
 WITHIN = {"p95_ms": 100.0, "failure_rate": 0.0}
 

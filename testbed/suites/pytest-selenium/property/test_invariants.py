@@ -1,8 +1,9 @@
 """Property-based layer: invariants that must hold for *any* order sequence.
 
-These are the white-box tests the JD asks for -- they assert on internal
-accounting identities, not just observable outputs. Hypothesis searches the
-input space for a counterexample and shrinks it to a minimal failing case.
+White-box tests -- they assert on internal accounting identities (cash never
+goes negative, net worth is conserved), not just observable outputs.
+Hypothesis searches the input space for a counterexample and shrinks it to a
+minimal failing case.
 """
 
 from decimal import Decimal
@@ -10,7 +11,7 @@ from decimal import Decimal
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from app import logic
+from testbed.app import logic
 
 PRICES = {"ACME": Decimal("123.45"), "GLOBEX": Decimal("42.10"),
           "INITECH": Decimal("7.77")}

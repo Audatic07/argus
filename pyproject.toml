@@ -1,18 +1,50 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
 [project]
-name = "argus"
-version = "0.1.0"
-description = "White-box test automation framework with flake detection, fault injection, and a bundled trading-app target"
+name = "argus-flaky"
+version = "0.2.0"
+description = "Read the JUnit XML your CI already produces and tell flaky tests from real regressions by flip-rate analysis."
+readme = "README.md"
 requires-python = ">=3.11"
-dependencies = [
+license = { text = "MIT" }
+authors = [{ name = "Aditya Shrivastav" }]
+keywords = ["testing", "flaky-tests", "pytest", "junit", "ci"]
+# The tool itself is pure standard library: argparse, json, xml.etree. That is
+# deliberate -- `pip install argus-flaky` pulls in nothing to read your CI's
+# JUnit XML. pytest is only needed for the plugin and the demo (see below).
+dependencies = []
+
+[project.optional-dependencies]
+# The plugin records history live during a pytest run; the demo drives pytest.
+pytest = ["pytest>=8.0"]
+# Everything needed to run the bundled testbed (the validation corpus).
+testbed = [
     "flask>=2.3",
     "selenium>=4.20",
     "pytest>=8.0",
     "pytest-xdist>=3.5",
     "hypothesis>=6.100",
     "requests>=2.31",
+    "locust>=2.20",
 ]
 
+[project.scripts]
+argus = "argus.cli:main"
+
+[project.entry-points.pytest11]
+# So `pip install argus-flaky[pytest]` auto-registers the plugin in any project.
+argus = "argus.plugin"
+
+[tool.setuptools]
+# Ship only the tool. The testbed and demo live in the repo for validation but
+# are not part of the installable package.
+packages = ["argus"]
+
 [tool.pytest.ini_options]
+# The default test run is the tool's own unit tests. Testbed suites are invoked
+# explicitly by path (see README / testbed/README.md).
 testpaths = ["tests"]
 addopts = "-ra"
 pythonpath = ["."]

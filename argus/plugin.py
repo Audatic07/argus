@@ -1,8 +1,8 @@
-"""pytest plugin: records per-test outcomes into the FlakeGuard history and
+"""pytest plugin: records per-test outcomes into the Argus history and
 applies the quarantine list.
 
-Wire-up: tests/conftest.py declares `pytest_plugins = ["framework.flakeguard.plugin"]`;
-standalone suites (like the demo) pass `-p framework.flakeguard.plugin`.
+Wire-up: a suite's conftest.py declares `pytest_plugins = ["argus.plugin"]`;
+standalone suites (like the demo) pass `-p argus.plugin`.
 
 Under pytest-xdist, workers forward their reports to the controller, so only
 the controller records -- one shard per run, no duplicates.
@@ -14,17 +14,17 @@ from pathlib import Path
 
 import pytest
 
-from framework.flakeguard import history
+from argus import history
 
-QUARANTINE_DEFAULT = ".flakeguard/quarantine.txt"
+QUARANTINE_DEFAULT = ".argus/quarantine.txt"
 
 _results: list[dict] = []
 
 
 def pytest_addoption(parser):
-    group = parser.getgroup("flakeguard")
+    group = parser.getgroup("argus")
     group.addoption("--quarantine", action="store_true",
-                    help="skip tests listed in the FlakeGuard quarantine file")
+                    help="skip tests listed in the Argus quarantine file")
     group.addoption("--quarantine-file", default=QUARANTINE_DEFAULT,
                     help=f"path to the quarantine file (default: {QUARANTINE_DEFAULT})")
 
@@ -48,7 +48,7 @@ def pytest_collection_modifyitems(config, items):
     if not config.getoption("--quarantine"):
         return
     quarantined = load_quarantine(Path(config.getoption("--quarantine-file")))
-    marker = pytest.mark.skip(reason="FlakeGuard quarantine: flagged flaky")
+    marker = pytest.mark.skip(reason="Argus quarantine: flagged flaky")
     for item in items:
         if item.nodeid in quarantined:
             item.add_marker(marker)

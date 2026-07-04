@@ -1,4 +1,4 @@
-"""A seeded suite with known-shape health, used by `flakeguard demo`.
+"""A seeded suite with known-shape health, used by `argus demo`.
 
 Each test's outcome is a deterministic function of the run index (parsed
 from ARGUS_RUN_ID, which the demo sets to demo-000, demo-001, ...). Nothing
@@ -33,7 +33,7 @@ def test_flaky_timeout():
 
 def test_broken_feature():
     # A genuine bug: fails every single round. High-severity, but NOT flaky,
-    # so FlakeGuard must refuse to quarantine it.
+    # so Argus must refuse to quarantine it.
     assert False, "feature is broken in every run"
 
 

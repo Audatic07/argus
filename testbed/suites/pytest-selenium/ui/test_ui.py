@@ -12,8 +12,8 @@ from decimal import Decimal
 
 import pytest
 
-from framework.pages.login_page import LoginPage
-from framework.pages.portfolio_page import PortfolioPage
+from testbed.support.pages.login_page import LoginPage
+from testbed.support.pages.portfolio_page import PortfolioPage
 
 try:
     from selenium.common.exceptions import WebDriverException

@@ -1,6 +1,6 @@
 """Self-contained performance run: start MiniExchange, drive load, gate on SLA.
 
-    python -m perf.run_perf [--users N] [--run-time 15s] [--fail-on-regression]
+    python -m testbed.perf.run_perf [--users N] [--run-time 15s] [--fail-on-regression]
 
 Spins up the app on a free port, runs Locust headless against it, records
 the run's metrics to the perf history, compares them to the SLA and the
@@ -20,8 +20,8 @@ from pathlib import Path
 import requests
 from werkzeug.serving import make_server
 
-from app.server import create_app
-from perf import analysis
+from testbed.app.server import create_app
+from testbed.perf import analysis
 
 
 def start_server():
@@ -59,7 +59,7 @@ def main(argv=None) -> int:
         print(f"driving load: {args.users} users, spawn {args.spawn_rate}/s, "
               f"{args.run_time}, against {host}")
         completed = subprocess.run(
-            [sys.executable, "-m", "locust", "-f", "perf/locustfile.py", "--headless",
+            [sys.executable, "-m", "locust", "-f", "testbed/perf/locustfile.py", "--headless",
              "-u", str(args.users), "-r", str(args.spawn_rate), "-t", args.run_time,
              "--host", host, "--csv", str(csv_prefix), "--only-summary"],
             capture_output=True, text=True)

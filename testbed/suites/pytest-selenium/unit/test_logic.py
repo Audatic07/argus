@@ -4,7 +4,7 @@ from decimal import Decimal
 
 import pytest
 
-from app.logic import apply_order, commission, order_cost, validate_order
+from testbed.app.logic import apply_order, commission, order_cost, validate_order
 
 PRICES = {"ACME": Decimal("123.45"), "PENNY": Decimal("0.03")}
 

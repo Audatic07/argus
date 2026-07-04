@@ -1,6 +1,10 @@
+# The Argus tool itself needs nothing but the standard library.
+# This file installs the extras needed to run the bundled testbed corpus and
+# is equivalent to:  pip install -e ".[testbed]"
 flask>=2.3
 selenium>=4.20
 pytest>=8.0
 pytest-xdist>=3.5
 hypothesis>=6.100
 requests>=2.31
+locust>=2.20

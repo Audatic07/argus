@@ -1,15 +1,18 @@
 """Fault injection: prove the tests actually catch regressions.
 
 A test suite that has never seen a failure is a suite you cannot trust. This
-tool patches a known bug into app/logic.py, runs a target test layer, and
-asserts the suite goes red -- then restores the original file. If a mutation
-survives (tests still pass), that is a coverage hole and the tool reports it.
+tool patches a known bug into testbed/app/logic.py, runs a target test layer,
+and asserts the suite goes red -- then restores the original file. If a
+mutation survives (tests still pass), that is a coverage hole and it is
+reported.
 
-    python -m framework.fault_injection            # run every mutant
-    python -m framework.fault_injection --list     # list mutants only
+    python -m testbed.faults            # run every mutant
+    python -m testbed.faults --list     # list mutants only
 
 This is mutation testing in miniature: each fault is a mutant, a failing
-suite means the mutant was "killed".
+suite means the mutant was "killed". It is also the source of ground truth
+for the classifier evaluation in testbed/evaluate.py: an injected bug is a
+run that Argus should read as a regression.
 """
 
 import argparse
@@ -18,7 +21,8 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-LOGIC_PATH = Path("app/logic.py")
+LOGIC_PATH = Path("testbed/app/logic.py")
+SUITE = "testbed/suites/pytest-selenium"
 
 
 @dataclass
@@ -36,7 +40,7 @@ FAULTS = [
         description="remove the $1.00 minimum-commission floor",
         find="    return max(fee, MIN_COMMISSION)",
         replace="    return fee",
-        target="tests/unit",
+        target=f"{SUITE}/unit",
     ),
     Fault(
         name="skip-funds-check",
@@ -44,28 +48,28 @@ FAULTS = [
         find='        if order_cost(qty, prices[symbol]) > account["cash"]:\n'
              '            return "insufficient funds"',
         replace="        pass",
-        target="tests/api",
+        target=f"{SUITE}/api",
     ),
     Fault(
         name="off-by-one-oversell",
         description="allow selling one more share than held",
         find="        if qty > held:\n            return \"insufficient shares\"",
         replace="        if qty > held + 1:\n            return \"insufficient shares\"",
-        target="tests/unit",
+        target=f"{SUITE}/unit",
     ),
     Fault(
         name="wrong-rounding",
         description="round commission down instead of half-up",
         find="from decimal import Decimal, ROUND_HALF_UP",
         replace="from decimal import Decimal, ROUND_HALF_UP, ROUND_DOWN as ROUND_HALF_UP",
-        target="tests/unit",
+        target=f"{SUITE}/unit",
     ),
     Fault(
         name="buy-skips-commission",
         description="debit only notional on buys, dropping commission",
         find='        account["cash"] -= notional + fee',
         replace='        account["cash"] -= notional',
-        target="tests/property",
+        target=f"{SUITE}/property",
     ),
 ]
 
@@ -74,7 +78,7 @@ def run_target(target: str) -> bool:
     """Return True if the target suite passes (i.e. the mutant SURVIVED)."""
     result = subprocess.run(
         [sys.executable, "-m", "pytest", target, "-q", "--no-header",
-         "-p", "no:cacheprovider", "-p", "no:flakeguard.plugin"],
+         "-p", "no:cacheprovider", "-p", "no:argus"],
         capture_output=True, text=True)
     return result.returncode == 0
 

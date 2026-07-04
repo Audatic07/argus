@@ -1,15 +1,14 @@
-"""Ingest JUnit XML into FlakeGuard history, so any tool feeds one monitor.
+"""Ingest JUnit XML into Argus history, so any tool feeds one monitor.
 
 JUnit XML is the lingua franca of test reporting: pytest emits it with
 `--junitxml`, Cypress via mocha-junit-reporter, WebdriverIO via
-@wdio/junit-reporter. Parsing it here is what makes FlakeGuard
-tool-agnostic -- a Cypress test and a Selenium test land in the same health
-model and get scored by the same flip-rate logic.
+@wdio/junit-reporter. Parsing it here is what makes Argus tool-agnostic --
+a Cypress test and a Selenium test land in the same history and get scored
+by the same flip-rate logic.
 
 Each ingested test is tagged with its source tool so a journey that is
 stable in Selenium but flaky in Cypress shows up as two tracked tests, not
-one averaged-away blur -- which is exactly the signal a tooling evaluation
-wants.
+one averaged-away blur.
 """
 
 import xml.etree.ElementTree as ET

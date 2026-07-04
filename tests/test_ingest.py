@@ -1,6 +1,6 @@
-"""Unit tests for the JUnit ingestion that makes FlakeGuard tool-agnostic."""
+"""Unit tests for the JUnit ingestion that makes Argus tool-agnostic."""
 
-from framework.flakeguard import ingest
+from argus import ingest
 
 JUNIT = """<?xml version="1.0" encoding="utf-8"?>
 <testsuites>
