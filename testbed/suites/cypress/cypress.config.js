@@ -1,6 +1,6 @@
 const { defineConfig } = require("cypress");
 
-// Emit JUnit XML so `flakeguard ingest` can fold these results into the same
+// Emit JUnit XML so `argus ingest` can fold these results into the same
 // health history as the Selenium and WebdriverIO suites.
 module.exports = defineConfig({
   reporter: "junit",

@@ -1,5 +1,5 @@
 // WebdriverIO v9 auto-manages the browser driver, so no separate chromedriver
-// install is needed. JUnit output feeds `flakeguard ingest --source wdio`.
+// install is needed. JUnit output feeds `argus ingest --source wdio`.
 exports.config = {
   runner: "local",
   specs: ["./test/specs/**/*.e2e.js"],
