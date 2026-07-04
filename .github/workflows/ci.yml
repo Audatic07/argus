@@ -6,8 +6,8 @@ on:
   pull_request:
 
 jobs:
-  # Fast Python layers: no browser, every push, across Python versions.
-  fast:
+  # The tool's own unit tests: pure standard library, every Python version.
+  tool:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -18,11 +18,35 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
-      - run: pip install -r requirements.txt
-      - name: Unit, property and API layers (parallel)
-        run: python -m pytest tests/unit tests/property tests/api -n auto
+      - run: pip install -e ".[pytest]"
+      - name: Tool unit tests
+        run: python -m pytest tests
 
-  # Fault injection: the suite must catch every seeded regression.
+  # Fast testbed layers: no browser.
+  testbed-fast:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -e ".[testbed]"
+      - name: Unit, property and API layers (parallel)
+        run: python -m pytest testbed/suites/pytest-selenium/unit testbed/suites/pytest-selenium/property testbed/suites/pytest-selenium/api -n auto
+
+  # Classifier evaluation: Argus's verdicts must match labeled ground truth.
+  evaluate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -e ".[testbed]"
+      - name: Every designed verdict must be correct
+        run: python -m testbed.evaluate
+
+  # Fault injection: the testbed suites must catch every seeded regression.
   fault-injection:
     runs-on: ubuntu-latest
     steps:
@@ -30,11 +54,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
-      - run: pip install -r requirements.txt
+      - run: pip install -e ".[testbed]"
       - name: Every mutant must be killed
-        run: python -m framework.fault_injection
+        run: python -m testbed.faults
 
-  # Python white-box UI layer across a browser matrix.
+  # Selenium UI layer across a browser matrix.
   selenium-ui:
     runs-on: ubuntu-latest
     strategy:
@@ -46,11 +70,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
-      - run: pip install -r requirements.txt
+      - run: pip install -e ".[testbed]"
       - name: Selenium UI (${{ matrix.browser }})
         env:
           ARGUS_BROWSER: ${{ matrix.browser }}
-        run: python -m pytest tests/ui -v
+        run: python -m pytest testbed/suites/pytest-selenium/ui -v
       - name: Upload failure artifacts
         if: failure()
         uses: actions/upload-artifact@v4
@@ -59,16 +83,16 @@ jobs:
           path: artifacts/
           if-no-files-found: ignore
 
-  # Black-box e2e suites (Cypress, WebdriverIO) against a live server,
-  # then fold their results into the FlakeGuard health history.
+  # Black-box e2e suites (Cypress, WebdriverIO), then fold their JUnit into
+  # the Argus history so one monitor watches every runner.
   e2e-js:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { name: cypress, dir: ui-suites/cypress }
-          - { name: webdriverio, dir: ui-suites/webdriverio }
+          - { name: cypress, dir: testbed/suites/cypress }
+          - { name: wdio,    dir: testbed/suites/webdriverio }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -77,10 +101,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - run: pip install -r requirements.txt
+      - run: pip install -e ".[testbed]"
       - name: Start MiniExchange
         run: |
-          MINIEXCHANGE_TEST_HOOKS=1 python -m app.server &
+          MINIEXCHANGE_TEST_HOOKS=1 python -m testbed.app.server &
           for i in $(seq 1 30); do
             curl -sf http://127.0.0.1:5000/api/quote/ACME && break || sleep 1
           done
@@ -89,10 +113,10 @@ jobs:
         run: |
           npm install --no-audit --no-fund
           npm test
-      - name: Ingest results into FlakeGuard
-        run: python -m framework.flakeguard ingest ${{ matrix.dir }}/results --source ${{ matrix.name }}
+      - name: Ingest results into Argus
+        run: argus ingest ${{ matrix.dir }}/results --source ${{ matrix.name }}
 
-  # Load test with an SLA gate.
+  # Load test with a latency SLA gate.
   perf:
     runs-on: ubuntu-latest
     steps:
@@ -100,6 +124,6 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
-      - run: pip install -r requirements.txt
+      - run: pip install -e ".[testbed]"
       - name: Load test (p95 SLA gate)
-        run: python -m perf.run_perf --users 20 --run-time 15s
+        run: python -m testbed.perf.run_perf --users 20 --run-time 15s
